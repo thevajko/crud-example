@@ -20,7 +20,7 @@ jobs:
       matrix:
         php: [ '8.3', '8.6' ]
 
-    # Database for the tests of models (tests/Framework/ModelDatabaseTest.php)
+    # Database for the tests of models (tests/Framework/ModelDatabaseTest.php) and of the application (tests/App)
     services:
       mariadb:
         image: mariadb:11
@@ -41,7 +41,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: pdo_mysql, fileinfo, mbstring
+          extensions: pdo_mysql, fileinfo, mbstring, curl
           ini-values: error_reporting=E_ALL
           tools: phpunit:11
           coverage: none
@@ -52,13 +52,15 @@ jobs:
           out=$(find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -d error_reporting=E_ALL -l 2>&1 | grep -v '^No syntax errors' || true)
           if [ -n "$out" ]; then echo "$out"; exit 1; fi
 
-      - name: Framework tests (PHPUnit)
+      # tests/App run the application in the built-in PHP server with the database TEST_DATABASE
+      - name: Tests of the framework and of the application (PHPUnit)
         run: phpunit
         env:
           DB_HOST: 127.0.0.1
           MARIADB_DATABASE: vaiicko_test
           MARIADB_USER: vaiicko_test
           MARIADB_PASSWORD: vaiicko_test
+          TEST_DATABASE: vaiicko_test
 
       - name: Escaping of values in the views (XSS)
         run: php tools/check-views.php

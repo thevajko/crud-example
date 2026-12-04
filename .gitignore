@@ -6,3 +6,7 @@
 # User uploads (keep only the security config)
 public/uploads/*
 !public/uploads/.htaccess
+
+# PHPUnit downloaded into the project root (see Tests in README.md)
+phpunit.phar
+.phpunit.result.cache

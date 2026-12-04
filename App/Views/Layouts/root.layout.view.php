@@ -39,6 +39,12 @@
             <li class="nav-item">
                 <a class="nav-link" href="<?= $link->url('home.contact') ?>">Contact</a>
             </li>
+            <?php if ($user->isLoggedIn() && $user->isAdmin()) { ?>
+                <!-- Only a convenience: AdminController::authorize() checks the role on every request -->
+                <li class="nav-item">
+                    <a class="nav-link" href="<?= $link->url('admin.index') ?>">Administration</a>
+                </li>
+            <?php } ?>
         </ul>
         <?php if ($user->isLoggedIn()) { ?>
             <span class="navbar-text">Logged in user: <b><?= e($user->getName()) ?></b></span>

@@ -2,6 +2,8 @@
 
 namespace App\Controllers;
 
+use App\Models\Post;
+use App\Models\User;
 use Framework\Core\BaseController;
 use Framework\Http\Request;
 use Framework\Http\Responses\Response;
@@ -9,36 +11,35 @@ use Framework\Http\Responses\Response;
 /**
  * Class AdminController
  *
- * This controller manages admin-related actions within the application.It extends the base controller functionality
- * provided by BaseController.
+ * The administration of the application, only for users with the role admin.
+ *
+ * Logging in is not the same as a permission: the login says WHO the user is (authentication), authorize() decides
+ * WHAT the user may do (authorization). An ordinary logged-in user gets the error 403 here. The check runs on every
+ * request, hiding the link in the menu is not enough (anybody can type ?c=admin into the address bar).
  *
  * @package App\Controllers
  */
 class AdminController extends BaseController
 {
     /**
-     * Authorizes actions in this controller.
-     *
-     * This method checks if the user is logged in, allowing or denying access to specific actions based
-     * on the authentication state.
-     *
-     * @param string $action The name of the action to authorize.
-     * @return bool Returns true if the user is logged in; false otherwise.
+     * Only an admin can use the actions of this controller. An anonymous user is redirected to the login page,
+     * a logged-in user without the role admin gets the error 403.
      */
     public function authorize(Request $request, string $action): bool
     {
-        return $this->user->isLoggedIn();
+        return $this->user->isLoggedIn() && $this->user->isAdmin();
     }
 
     /**
-     * Displays the index page of the admin panel.
-     *
-     * This action requires authorization. It returns an HTML response for the admin dashboard or main page.
-     *
-     * @return Response Returns a response object containing the rendered HTML.
+     * Overview of the users and the number of their posts.
      */
     public function index(Request $request): Response
     {
-        return $this->html();
+        $users = User::getAll(orderBy: '`login`');
+        $postCounts = [];
+        foreach ($users as $user) {
+            $postCounts[$user->getId()] = Post::getCount('`userId` = ?', [$user->getId()]);
+        }
+        return $this->html(['users' => $users, 'postCounts' => $postCounts]);
     }
 }

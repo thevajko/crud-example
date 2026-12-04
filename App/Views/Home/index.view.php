@@ -24,7 +24,7 @@
                 <h2 class="card-title h5">Try it</h2>
                 <p class="card-text">Log in as one of the example users and see what each of them can do:</p>
                 <ul class="list-group list-group-flush mb-3">
-                    <li class="list-group-item"><code>admin</code> / <code>admin</code> – can edit and delete all posts</li>
+                    <li class="list-group-item"><code>admin</code> / <code>admin</code> – can edit and delete all posts and open the administration</li>
                     <li class="list-group-item"><code>user</code> / <code>user</code> – can edit and delete only own posts</li>
                 </ul>
                 <p class="card-text small text-body-secondary">
