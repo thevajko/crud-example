@@ -45,5 +45,6 @@ framework, so stop the other project first (`docker compose down` in its `docker
 ## Tests
 
 `phpunit` runs the tests of the framework (`tests`), `php tools/check-views.php` finds values printed in the views without
-`e()`. Both run in GitHub Actions on every push. The check of the views is a helper lint, not a proof that the views are
+`e()`. Both run in GitHub Actions on every push, together with `php tools/routes.php`, which lists all actions of the
+application with the allowed HTTP methods (`save` and `delete` accept only POST). The check of the views is a helper lint, not a proof that the views are
 safe (see the chapter about security in the documentation of the framework).
