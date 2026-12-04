@@ -59,8 +59,9 @@ class PostController extends BaseController
     public function index(Request $request): Response
     {
         $pages = max(1, (int)ceil(Post::getCount() / self::PER_PAGE));
-        // The page number comes from the URL: only a whole number between 1 and the number of pages
-        $page = min($pages, max(1, (int)$request->get('page')));
+        // The page number comes from the URL: getInt() accepts only a whole number (otherwise the error 400), a number
+        // out of the range is moved to the first or the last page
+        $page = min($pages, max(1, $request->getInt('page', 1)));
 
         $posts = Post::getAll(
             orderBy: '`createdAt` DESC, `id` DESC',
@@ -83,7 +84,7 @@ class PostController extends BaseController
      */
     public function edit(Request $request): Response
     {
-        $post = $this->getPostOr404((int)$request->get('id'));
+        $post = $this->getPostOr404($request->getInt('id', min: 1));
         $this->requireOwner($post);
         return $this->html(['post' => $post, 'errors' => []], 'form');
     }
@@ -95,8 +96,8 @@ class PostController extends BaseController
     public function save(Request $request): Response
     {
         // A new post, or an existing one (hidden field id)? The owner of an existing post is checked.
-        $id = (int)$request->post('id');
-        if ($id > 0) {
+        $id = $request->postInt('id', min: 1);
+        if ($id !== null) {
             $post = $this->getPostOr404($id);
             $this->requireOwner($post);
         } else {
@@ -104,11 +105,16 @@ class PostController extends BaseController
             $post->setUserId($this->user->getId()); // the owner is the logged-in user, never a value from the form
         }
 
-        $post->setFromRequest($request); // only the properties from Post::$fillable (text)
+        // Only the properties from Post::$fillable (text). A value that does not fit the type of the property (e.g. an
+        // array sent as text[]=x) is not set, its name is returned.
+        $invalid = $post->setFromRequest($request);
         $post->setText(trim((string)$post->getText()));
 
         // The errors are indexed by the name of the form field, so the form can show each error at its field
         $errors = $this->validate($post);
+        if (in_array('text', $invalid, true)) {
+            $errors['text'] = 'The text of the post is not valid.';
+        }
         $image = $request->file('image');
         $hasImage = $image instanceof UploadedFile && $image->getError() !== UPLOAD_ERR_NO_FILE;
         if ($hasImage && ($error = $image->validate(maxSize: self::MAX_IMAGE_SIZE)) !== null) {
@@ -139,7 +145,7 @@ class PostController extends BaseController
         }
 
         $post->save();
-        $this->flash('success', $id > 0 ? 'The post was saved.' : 'The post was added.');
+        $this->flash('success', $id !== null ? 'The post was saved.' : 'The post was added.');
         return $this->redirect($this->url('post.index'));
     }
 
@@ -149,7 +155,7 @@ class PostController extends BaseController
     #[AllowedMethods('POST')]
     public function delete(Request $request): Response
     {
-        $post = $this->getPostOr404((int)$request->post('id'));
+        $post = $this->getPostOr404($request->postInt('id', min: 1));
         $this->requireOwner($post);
 
         $post->delete();
@@ -162,9 +168,9 @@ class PostController extends BaseController
     /**
      * Loads the post, or ends with the error 404 if it does not exist.
      */
-    private function getPostOr404(int $id): Post
+    private function getPostOr404(?int $id): Post
     {
-        $post = Post::getOne($id);
+        $post = $id === null ? null : Post::getOne($id);
         if ($post === null) {
             throw new HttpException(404, 'The post does not exist.');
         }
