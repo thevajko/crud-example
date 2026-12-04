@@ -1,0 +1,20 @@
+.navbar {
+    border-bottom: 1px solid grey;
+}
+
+.navbar-brand img {
+    width: 50px;
+}
+.post-image {
+    max-height: 300px;
+}
+
+/* Images of the posts (App/Views/Post) */
+.post-image {
+    max-height: 320px;
+    object-fit: cover;
+}
+
+.post-thumbnail {
+    max-height: 160px;
+}
