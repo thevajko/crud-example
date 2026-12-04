@@ -285,8 +285,12 @@ class App
     public function getSession(): Session
     {
         if (!isset($this->session)) {
-            // Create a new session if not already created (on HTTPS with the Secure cookie)
-            $this->session = new Session($this->request->isHttps(), $this->config->sessionIdleTimeout);
+            // Create a new session if not already created (on HTTPS with the Secure cookie). The cookie is limited to the
+            // directory of the application, so other applications on the same server do not get it.
+            $scriptName = $this->request->server('SCRIPT_NAME');
+            $cookiePath = rtrim(dirname(str_replace('\\', '/', is_string($scriptName) ? $scriptName : '/index.php')), '/');
+            $cookiePath = str_starts_with($cookiePath, '/') ? $cookiePath : '/';
+            $this->session = new Session($this->request->isHttps(), $this->config->sessionIdleTimeout, $cookiePath);
             // A logged-in user whose session expired because of inactivity gets a message on the next page
             if (isset($this->session->getExpiredData()[SessionAuthenticator::IDENTITY_SESSION_KEY])) {
                 $this->getFlash()->add('warning', 'You have been logged out after '
@@ -324,7 +328,7 @@ class App
      * Typically used after a successful login, see BaseController::redirectToIntended(). The URL is returned only
      * once and only if it is not older than INTENDED_URL_TTL.
      *
-     * @return string|null A local URL (path and query, e.g. "/?c=admin&a=index"), or null if there is none.
+     * @return string|null A local URL (path and query, e.g. "/?c=dashboard&a=index"), or null if there is none.
      */
     public function pullIntendedUrl(): ?string
     {

@@ -36,7 +36,8 @@ The pages use [Bootstrap 5](https://getbootstrap.com/docs/5.3/), which is includ
 
 ## Getting started
 
-1. Copy the environment configuration: `cp .env.example .env` (Windows: `copy .env.example .env`).
+1. Copy the environment configuration: `cp .env.example .env` (Windows: `copy .env.example .env`) and set
+   `APP_DEBUG=true` in `.env` to see the details of errors.
 2. Start the Docker services: `cd docker` and `docker compose up -d`. The database tables and the example data are created
    by the scripts in `docker/sql` when the database starts for the first time.
 3. Allow the web server to store uploaded images: `chmod 777 public/uploads` (in the project root).
