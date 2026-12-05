@@ -34,6 +34,17 @@ class ModelProduct extends Model
     public bool $active = false;
 }
 
+class ModelUnion extends Model
+{
+    public ?int $id = null;
+    public string $title = '';
+    public mixed $note = null;
+    public int|float $amount = 0;
+    public int|string|null $code = null;
+    public int|bool|null $flag = null;
+    public ?\DateTimeImmutable $date = null;
+}
+
 /**
  * Tests of Model that do not need the database (see ModelDatabaseTest for the others).
  */
@@ -107,5 +118,46 @@ class ModelTest extends TestCase
             public ?string $title = 't';
         };
         $this->assertSame(['id' => 1, 'title' => 't'], $model->jsonSerialize());
+    }
+
+    /**
+     * Sets the data of a POST form and calls setFromRequest() on the model.
+     */
+    private function fillFromPost(Model $model, array $post, array $fields): array
+    {
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        $_POST = $post;
+        try {
+            return $model->setFromRequest(new Request(), $fields);
+        } finally {
+            $_POST = [];
+            unset($_SERVER['REQUEST_METHOD']);
+        }
+    }
+
+    public function testTextEqualToTheClassNameIsValid(): void
+    {
+        // an invalid value was once marked by the text "Framework\Core\Model", so this text was rejected
+        $model = new ModelUnion();
+        $this->assertSame([], $this->fillFromPost($model, ['title' => Model::class, 'note' => Model::class],
+            ['title', 'note']));
+        $this->assertSame(Model::class, $model->title);
+        $this->assertSame(Model::class, $model->note);
+    }
+
+    public function testUnionTypes(): void
+    {
+        $fields = ['amount', 'code', 'flag'];
+        $model = new ModelUnion();
+        $this->assertSame([], $this->fillFromPost($model, ['amount' => '2.5', 'code' => '007', 'flag' => ''], $fields));
+        $this->assertSame(2.5, $model->amount);
+        $this->assertSame('007', $model->code, 'a union with string keeps the text');
+        $this->assertNull($model->flag, 'an empty field of a nullable union is null');
+
+        // a value that fits no member of the union is reported, not a TypeError
+        $model = new ModelUnion();
+        $this->assertSame(['amount', 'flag'], $this->fillFromPost($model, ['amount' => 'abc', 'flag' => 'abc'], $fields));
+        $this->assertSame(0, $model->amount);
+        $this->assertSame(['date'], $this->fillFromPost($model, ['date' => '2026-12-05'], ['date']));
     }
 }
