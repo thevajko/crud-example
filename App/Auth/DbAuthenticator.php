@@ -18,10 +18,8 @@ use Framework\Core\IIdentity;
 class DbAuthenticator extends SessionAuthenticator
 {
     /**
-     * A hash of a random password, verified instead of the hash of a user who does not exist. It must have the same
-     * algorithm and cost as the stored hashes (password_hash() with PASSWORD_DEFAULT in PHP 8.3: bcrypt, cost 10).
-     * PHP 8.4+ uses cost 12 by default: there, generate a new one by
-     * php -r "echo password_hash(bin2hex(random_bytes(16)), PASSWORD_DEFAULT);"
+     * A hash of a random password, verified instead of the hash of a user who does not exist. It gets the default cost
+     * of this PHP version (10, since PHP 8.4 12), the same as the hashes created by password_hash().
      */
     private const DUMMY_HASH = '$2y$10$wp4tEysil4lU2i9zTYvikOrHzf7O2g2XzuhCOMByvf/TZrXEJHUmi';
 
@@ -36,11 +34,26 @@ class DbAuthenticator extends SessionAuthenticator
         // of characters ("ädmin" = "admin"), so different spellings would log in to one account, each with its own
         // counter of failed attempts, and the limit of attempts (LoginThrottle) could be bypassed.
         $user = User::getAll('LOWER(`login`) = ? COLLATE utf8mb4_bin', [mb_strtolower($username)])[0] ?? null;
-        // The password is verified also for an unknown login (against DUMMY_HASH). Verifying a hash takes tens of
+        // The password is verified also for an unknown login (against the dummy hash). Verifying a hash takes tens of
         // milliseconds, so without it the answer for an unknown login would be faster and the attacker could tell
         // the existing logins by measuring the time.
-        $valid = password_verify($password, $user?->getPassword() ?? self::DUMMY_HASH);
-        return $user !== null && $valid ? $user : null;
+        $dummyHash = str_replace('$2y$10$', sprintf('$2y$%02d$', PASSWORD_BCRYPT_DEFAULT_COST), self::DUMMY_HASH);
+        $hash = $user?->getPassword();
+        if (!password_verify($password, $hash ?? $dummyHash) || $user === null) {
+            return null;
+        }
+        // A hash with another cost (an older PHP version, docker/sql/02-data.sql) would take another time to verify than
+        // the dummy hash. After a successful login it is replaced by a hash with the default settings.
+        if (password_needs_rehash($hash, PASSWORD_DEFAULT)) {
+            try {
+                $user->setPassword(password_hash($password, PASSWORD_DEFAULT));
+                $user->save();
+            } catch (\Throwable $e) {
+                // the login itself succeeded, the old hash stays valid
+                error_log('Vaiicko: the password hash of the user could not be updated: ' . $e->getMessage());
+            }
+        }
+        return $user;
     }
 
     /**
