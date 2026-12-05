@@ -7,8 +7,6 @@ use Framework\DB\Connection;
 use Framework\DB\DefaultConventions;
 use Framework\DB\IDbConvention;
 use Framework\DB\ResultSet;
-use Framework\Http\HttpException;
-use Framework\Http\Request;
 use PDO;
 use PDOException;
 
@@ -42,7 +40,7 @@ abstract class Model implements \JsonSerializable
      * - $tableName: custom DB table name
      * - $primaryKey: custom primary key column
      * - $columnsMap: map of DB column => property name
-     * - $fillable: names of properties that can be set by setFromRequest() (null = all properties)
+     * - $fillable: names of properties that can be set by fill() (null = all properties)
      * - $jsonFields: names of the only properties put into JSON (null = the model cannot be put into JSON)
      */
     protected static ?string $tableName = null;
@@ -56,7 +54,7 @@ abstract class Model implements \JsonSerializable
     private static array $dbColumns = []; // Cache for database column names
     private static array $modelProperties = []; // Cache for model property names
     private static ?IDbConvention $dbConventions = null; // Instance for database naming conventions
-    private static bool $requireFillable = true; // Whitelist required in setFromRequest(), see configure()
+    private static bool $requireFillable = true; // Whitelist required in fill(), see configure()
     private mixed $_dbId = null; // Store the primary key value for the model
     private ?ResultSet $_resultSet = null; // ResultSet for related entity loading
 
@@ -94,47 +92,54 @@ abstract class Model implements \JsonSerializable
     }
 
     /**
-     * Populates the model's properties with values from the incoming request.
+     * Sets the model's properties from an array of values, typically the data of a submitted form:
+     * `$invalid = $post->fill($request->post(), ['title', 'price', 'published']);`
      *
-     * This method matches property names with corresponding request parameters. To prevent mass assignment (e.g. a user
-     * adding `userId` or `role` field to the form), list the allowed properties in `$fields` or in `static::$fillable`.
-     * The primary key and static properties are never set. If `Config::$modelRequireFillable` is true, the whitelist
-     * is required.
-     *
-     * Only the data of a form sent by POST are read. Called in a GET request, it ends with the error 405: setting data
-     * from the URL would let a link on a foreign page change data (CSRF tokens are not checked for GET), if the action
-     * missed #[AllowedMethods('POST')].
+     * To prevent mass assignment (e.g. a user adding `userId` or `role` field to the form), list the allowed properties
+     * in `$fields` or in `static::$fillable`. The primary key and static properties are never set. If
+     * `Config::$modelRequireFillable` is true, the list is required.
      *
      * The values are converted by the declared type of the property: an empty field sets null to a nullable number
-     * (`?int`, `?float`), a number is accepted only as a whole valid number ("5", not "5abc"). A value that does not
-     * fit the type (or an array, e.g. title[]=x) is not set, and the name of the property is returned, so the form can
-     * show an error at the field. The values are not validated otherwise (length, range...), check them yourself.
+     * (`?int`, `?float`), a number is accepted only as a whole valid number ("5", not "5abc"). Union types of these
+     * (e.g. `int|float`) are supported too. A value that does not fit the type (or an array, e.g. title[]=x) is not
+     * set, and the name of the property is returned, so the form can show an error at the field. A property of a class type is never set, set it yourself. The values are not
+     * validated otherwise (length, range...), use Validator for that.
      *
-     * Example: `$invalid = $post->setFromRequest($request, ['title', 'price']);`
+     * A checkbox that is not checked is not sent by the browser at all. Therefore an allowed `bool` property that is
+     * missing in the data is set to false (otherwise a checked box could never be unchecked).
      *
-     * @param Request $request The incoming HTTP request containing parameters.
+     * The model does not know where the data come from (it does not depend on HTTP). Call it only in actions that
+     * accept POST (#[AllowedMethods('POST')]), never with the data from the URL ($request->get()).
+     *
+     * @param array $data The values, e.g. $request->post().
      * @param string[]|null $fields Names of properties allowed to be set; null uses `static::$fillable` (null = all).
      * @return string[] Names of the properties not set because their value does not fit the type (empty if all fit).
-     * @throws Exception If the whitelist is required but neither `$fields` nor `static::$fillable` is defined.
-     * @throws HttpException 405 if the request is not POST.
+     * @throws Exception If the list of allowed properties is required but neither `$fields` nor `static::$fillable`
+     *                   is defined.
      */
-    public function setFromRequest(Request $request, ?array $fields = null): array
+    public function fill(array $data, ?array $fields = null): array
     {
         $allowed = $fields ?? static::$fillable;
         if ($allowed === null && self::$requireFillable) {
             throw new Exception(sprintf(
-                'Model %s has no whitelist for setFromRequest(). Define protected static ?array $fillable = [...] ' .
-                'in the model or pass the allowed fields: $model->setFromRequest($request, [\'title\', ...]).',
+                'Model %s has no list of allowed properties for fill(). Define protected static ?array $fillable = '
+                . '[...] in the model or pass the allowed fields: $model->fill($request->post(), [\'title\', ...]).',
                 static::class
             ));
         }
 
-        if (!$request->isPost()) {
-            throw new HttpException(405, 'setFromRequest() reads only the data of a form sent by the POST method.');
-        }
-        $data = $request->post();
         $properties = static::getModelProperties();
         $pkProperty = static::toPropertyName(static::getPkColumnName());
+
+        // Unchecked checkboxes are not sent: an allowed bool property that is missing gets false
+        foreach ($allowed ?? [] as $key) {
+            if (!array_key_exists($key, $data) && isset($properties[$key]) && $key !== $pkProperty) {
+                $type = (new \ReflectionProperty($this, $key))->getType();
+                if ($type instanceof \ReflectionNamedType && $type->getName() === 'bool') {
+                    $this->{$key} = false;
+                }
+            }
+        }
 
         $invalid = [];
         foreach ($data as $key => $value) {
@@ -701,7 +706,7 @@ abstract class Model implements \JsonSerializable
      * call it in the application.
      *
      * @param IDbConvention $conventions The naming conventions used in the database (Config::$dbConventionsClass).
-     * @param bool $requireFillable Require a whitelist in setFromRequest() (Config::$modelRequireFillable).
+     * @param bool $requireFillable Require a whitelist in fill() (Config::$modelRequireFillable).
      * @return void
      */
     public static function configure(IDbConvention $conventions, bool $requireFillable): void

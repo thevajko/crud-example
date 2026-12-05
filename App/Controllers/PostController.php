@@ -23,7 +23,7 @@ use Framework\Http\UploadedFile;
  * - validation: on errors the form is shown again with the entered values and the errors at the fields,
  * - POST -> redirect -> GET with a flash message after a successful change,
  * - file upload with UploadedFile::validate() and storeSafely(),
- * - setFromRequest() sets only the properties allowed by Post::$fillable, the owner is set from the logged-in user,
+ * - fill() sets only the properties allowed by Post::$fillable, the owner is set from the logged-in user,
  * - pagination with getCount(), limit and offset.
  *
  * @package App\Controllers
@@ -107,7 +107,7 @@ class PostController extends BaseController
 
         // Only the properties from Post::$fillable (text). A value that does not fit the type of the property (e.g. an
         // array sent as text[]=x) is not set, its name is returned.
-        $invalid = $post->setFromRequest($request);
+        $invalid = $post->fill($request->post());
         $post->setText(trim((string)$post->getText()));
 
         // The errors are indexed by the name of the form field, so the form can show each error at its field

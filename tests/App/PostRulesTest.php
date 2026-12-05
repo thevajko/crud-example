@@ -190,7 +190,7 @@ class PostRulesTest extends AppTestCase
 
     public function testTextAsArrayShowsFormWithError(): void
     {
-        // text[]=x: the value does not fit the type of the property, setFromRequest() does not set it
+        // text[]=x: the value does not fit the type of the property, fill() does not set it
         $result = $this->browser('alice')->post('?c=post&a=save', ['text' => ['x']]);
 
         $this->assertStatus(200, $result);

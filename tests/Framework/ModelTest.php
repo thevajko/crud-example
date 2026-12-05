@@ -3,7 +3,6 @@
 namespace Tests\Framework;
 
 use Framework\Core\Model;
-use Framework\Http\Request;
 use PHPUnit\Framework\TestCase;
 
 class ModelUser extends Model
@@ -80,67 +79,37 @@ class ModelTest extends TestCase
         }
     }
 
-    public function testSetFromRequestConvertsByType(): void
+    public function testFillConvertsByType(): void
     {
-        $_SERVER['REQUEST_METHOD'] = 'POST';
-        $_POST = ['id' => '9', 'name' => 'Pen', 'count' => '', 'price' => '1.5', 'active' => 'on'];
-        try {
-            $product = new ModelProduct();
-            $invalid = $product->setFromRequest(new Request(), ['id', 'name', 'count', 'price', 'active']);
-            $this->assertSame([], $invalid);
-            $this->assertNull($product->id, 'the primary key is never set');
-            $this->assertSame('Pen', $product->name);
-            $this->assertNull($product->count, 'an empty number field is null');
-            $this->assertSame(1.5, $product->price);
-            $this->assertTrue($product->active);
+        $product = new ModelProduct();
+        $data = ['id' => '9', 'name' => 'Pen', 'count' => '', 'price' => '1.5', 'active' => 'on'];
+        $this->assertSame([], $product->fill($data, ['id', 'name', 'count', 'price', 'active']));
+        $this->assertNull($product->id, 'the primary key is never set');
+        $this->assertSame('Pen', $product->name);
+        $this->assertNull($product->count, 'an empty number field is null');
+        $this->assertSame(1.5, $product->price);
+        $this->assertTrue($product->active);
 
-            $_POST = ['name' => ['x'], 'count' => '5abc', 'price' => 'abc', 'active' => 'maybe'];
-            $product = new ModelProduct();
-            $invalid = $product->setFromRequest(new Request(), ['name', 'count', 'price', 'active']);
-            $this->assertSame(['name', 'count', 'price', 'active'], $invalid);
-            $this->assertNull($product->name, 'an invalid value is not set');
-            $this->assertNull($product->count);
-        } finally {
-            $_POST = [];
-            unset($_SERVER['REQUEST_METHOD']);
-        }
+        $product = new ModelProduct();
+        $data = ['name' => ['x'], 'count' => '5abc', 'price' => 'abc', 'active' => 'maybe'];
+        $this->assertSame(['name', 'count', 'price', 'active'], $product->fill($data, ['name', 'count', 'price', 'active']));
+        $this->assertNull($product->name, 'an invalid value is not set');
+        $this->assertNull($product->count);
     }
 
-    public function testSetFromRequestRejectsGet(): void
+    public function testFillSetsUncheckedCheckboxToFalse(): void
     {
-        $_SERVER['REQUEST_METHOD'] = 'GET';
-        $_GET = ['name' => 'set by a link'];
-        try {
-            (new ModelProduct())->setFromRequest(new Request(), ['name']);
-            $this->fail('No error for GET');
-        } catch (\Framework\Http\HttpException $e) {
-            $this->assertSame(405, $e->getCode());
-        } finally {
-            $_GET = [];
-            unset($_SERVER['REQUEST_METHOD']);
-        }
-    }
-
-    /**
-     * Sets the data of a POST form and calls setFromRequest() on the model.
-     */
-    private function fillFromPost(Model $model, array $post, array $fields): array
-    {
-        $_SERVER['REQUEST_METHOD'] = 'POST';
-        $_POST = $post;
-        try {
-            return $model->setFromRequest(new Request(), $fields);
-        } finally {
-            $_POST = [];
-            unset($_SERVER['REQUEST_METHOD']);
-        }
+        $product = new ModelProduct();
+        $product->active = true;
+        $this->assertSame([], $product->fill(['name' => 'Pen'], ['name', 'active']));
+        $this->assertFalse($product->active, 'a missing allowed bool property (unchecked checkbox) is false');
     }
 
     public function testTextEqualToTheClassNameIsValid(): void
     {
         // an invalid value was once marked by the text "Framework\Core\Model", so this text was rejected
         $model = new ModelUnion();
-        $this->assertSame([], $this->fillFromPost($model, ['title' => Model::class, 'note' => Model::class],
+        $this->assertSame([], $model->fill(['title' => Model::class, 'note' => Model::class],
             ['title', 'note']));
         $this->assertSame(Model::class, $model->title);
         $this->assertSame(Model::class, $model->note);
@@ -150,15 +119,15 @@ class ModelTest extends TestCase
     {
         $fields = ['amount', 'code', 'flag'];
         $model = new ModelUnion();
-        $this->assertSame([], $this->fillFromPost($model, ['amount' => '2.5', 'code' => '007', 'flag' => ''], $fields));
+        $this->assertSame([], $model->fill(['amount' => '2.5', 'code' => '007', 'flag' => ''], $fields));
         $this->assertSame(2.5, $model->amount);
         $this->assertSame('007', $model->code, 'a union with string keeps the text');
         $this->assertNull($model->flag, 'an empty field of a nullable union is null');
 
         // a value that fits no member of the union is reported, not a TypeError
         $model = new ModelUnion();
-        $this->assertSame(['amount', 'flag'], $this->fillFromPost($model, ['amount' => 'abc', 'flag' => 'abc'], $fields));
+        $this->assertSame(['amount', 'flag'], $model->fill(['amount' => 'abc', 'flag' => 'abc'], $fields));
         $this->assertSame(0, $model->amount);
-        $this->assertSame(['date'], $this->fillFromPost($model, ['date' => '2026-12-05'], ['date']));
+        $this->assertSame(['date'], $model->fill(['date' => '2026-12-05'], ['date']));
     }
 }

@@ -72,7 +72,7 @@ class Configuration
             showSqlQuery: false,
             // Display exception details and stack traces (development only), set by APP_DEBUG in .env
             showExceptionDetails: $debug,
-            // Require a whitelist for Model::setFromRequest(): static::$fillable in the model, or the $fields argument
+            // Require a whitelist for Model::fill(): static::$fillable in the model, or the $fields argument
             // (protection against mass assignment)
             modelRequireFillable: true,
             // Protection against the CSRF attack: every request that can change data (POST, PUT, PATCH, DELETE) must

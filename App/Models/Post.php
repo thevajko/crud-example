@@ -14,7 +14,7 @@ use Framework\Core\Model;
 class Post extends Model
 {
     /**
-     * Properties that can be set from a form by setFromRequest() (protection against mass assignment). The owner
+     * Properties that can be set from a form by fill() (protection against mass assignment). The owner
      * (userId) and the image are never taken from the form: the controller sets them itself.
      */
     protected static ?array $fillable = ['text'];
