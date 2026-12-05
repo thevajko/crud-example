@@ -80,8 +80,8 @@ docker compose exec web php phpunit.phar
 docker compose exec web php phpunit.phar --testsuite App      # only the tests of the application
 ```
 
-`php tools/check-views.php` finds values printed in the views without `e()`. All of it runs in GitHub Actions on PHP 8.3
-and 8.6 on every push, together with `php tools/routes.php`, which lists all actions of the application with the allowed
+`php tools/check-views.php` finds values printed in the views without `e()`. All of it runs in GitHub Actions on PHP 8.3,
+8.5 and 8.6 on every push, together with `php tools/routes.php`, which lists all actions of the application with the allowed
 HTTP methods (`save` and `delete` accept only POST). The check of the views is a helper lint, not a proof that the views
 are safe (see the chapter about security in the documentation of the framework).
 
