@@ -31,6 +31,11 @@ abstract class AppTestCase extends TestCase
         try {
             TestDatabase::createSchema();
         } catch (\PDOException $e) {
+            // In CI (TESTS_REQUIRE_DB=1) a missing database is an error. A skip in setUpBeforeClass() is not caught
+            // by phpunit --fail-on-skipped, so the tests of the application would be silently not run.
+            if (getenv('TESTS_REQUIRE_DB')) {
+                self::fail('The test database ' . TestDatabase::name() . ' is not available: ' . $e->getMessage());
+            }
             self::markTestSkipped('The test database ' . TestDatabase::name() . ' is not available ('
                 . $e->getMessage() . '). See the section Tests in README.md.');
         }
